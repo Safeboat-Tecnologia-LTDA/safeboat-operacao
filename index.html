@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2D324B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SAFEBOAT · Operação & Estoque</title>
+<link rel="icon" type="image/png" href="img/logo-circulo.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    /* ===== Marca SAFEBOAT (mesma ID visual do CRM de Leads) ===== */
+    --navy: #2D324B;
+    --navy-deep: #23283D;
+    --navy-soft: #3D4463;
+    --navy-tint: #EAECF3;
+    --page: #F4F5F8;
+    --surface: #FFFFFF;
+    --ink: #1A1F2B;
+    --ink-2: #4E5666;
+    --ink-3: #8A8F9C;
+    --hairline: #E3E5EB;
+    --ring: rgba(26,31,43,0.10);
+    /* Etapas do pedido */
+    --st-aguardando: #154C9B;
+    --st-separando: #0D366B;
+    --st-pronto: #0B6B4D;
+    --st-instalado: #0CA30C;
+    /* Status de estoque */
+    --ok-bg: #DFF3EC;  --ok-ink: #0B6B4D;
+    --low-bg: #FCF3DA; --low-ink: #7A5200;
+    --out-bg: #FCE9E8; --out-ink: #9E2B27;
+    --b2b-bg: #EBE7F8; --b2b-ink: #4A3AA7;
+    --b2c-bg: #DFF3EC; --b2c-ink: #0B6B4D;
+    --shadow-card: 0 1px 2px rgba(26,31,43,.06), 0 2px 8px rgba(26,31,43,.05);
+    --shadow-pop: 0 8px 30px rgba(26,31,43,.18);
+    --radius: 12px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { background: var(--page); color: var(--ink); font-size: 14px; line-height: 1.45; }
+  body.no-scroll { overflow: hidden; }
+  button { font: inherit; cursor: pointer; }
+  input, select, textarea { font: inherit; color: inherit; }
+
+  /* ============ Cabeçalho ============ */
+  header { background: var(--navy); color: #fff; padding: 18px 24px 0; }
+  .hd-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; max-width: 1440px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo-img { display: block; height: 52px; width: auto; border-radius: 10px; }
+  .hd-title { display: flex; flex-direction: column; }
+  .hd-title .t { font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+  .hd-sub { font-size: 13px; color: rgba(255,255,255,.72); margin-top: 2px; letter-spacing: .2px; }
+  .sync {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 4px;
+    font-size: 11.5px; font-weight: 600; letter-spacing: .2px; width: fit-content;
+    padding: 2px 9px; border-radius: 20px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16);
+  }
+  .sync .d { width: 7px; height: 7px; border-radius: 50%; background: #9AA0AE; }
+  .sync.on { color: #C9F2D9; } .sync.on .d { background: #38C172; }
+  .sync.off { color: #FBE7B6; } .sync.off .d { background: #E9A100; }
+  .hd-actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid transparent; border-radius: 9px; padding: 9px 16px;
+    font-weight: 600; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px;
+    transition: filter .15s, background .15s; text-decoration: none;
+  }
+  .btn-primary { background: #fff; color: var(--navy); }
+  .btn-primary:hover { filter: brightness(.94); }
+  .btn-ghost { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); }
+  .btn-ghost:hover { background: rgba(255,255,255,.2); }
+  .btn-navy { background: var(--navy); color: #fff; }
+  .btn-navy:hover { filter: brightness(1.15); }
+  .btn-plain { background: var(--surface); color: var(--ink-2); border-color: var(--hairline); }
+  .btn-plain:hover { background: var(--navy-tint); }
+  .btn-green { background: #0B6B4D; color: #fff; }
+  .btn-green:hover { filter: brightness(1.12); }
+  .btn-danger { background: #fff; color: #B3261E; border-color: #EFC4C1; }
+  .btn-danger:hover { background: #FCE9E8; }
+  .btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 7px; }
+
+  /* KPIs */
+  .kpis {
+    max-width: 1440px; margin: 18px auto 0; display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; padding-bottom: 18px;
+  }
+  .kpi {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+    border-radius: var(--radius); padding: 12px 16px;
+  }
+  .kpi .v { font-size: 26px; font-weight: 750; line-height: 1.15; }
+  .kpi .l { font-size: 12px; color: rgba(255,255,255,.75); margin-top: 2px; letter-spacing: .2px; }
+  .kpi .d { font-size: 11.5px; color: rgba(255,255,255,.55); margin-top: 1px; }
+  .kpi.alert .v { color: #FFB4AE; }
+
+  /* Abas */
+  .tabs { max-width: 1440px; margin: 0 auto; display: flex; gap: 4px; overflow-x: auto; }
+  .tab {
+    background: transparent; color: rgba(255,255,255,.72); border: none;
+    padding: 11px 18px 13px; font-weight: 600; font-size: 14px;
+    border-radius: 10px 10px 0 0; position: relative; white-space: nowrap;
+  }
+  .tab:hover { color: #fff; background: rgba(255,255,255,.07); }
+  .tab.on { background: var(--page); color: var(--navy); }
+
+  main { max-width: 1440px; margin: 0 auto; padding: 16px 24px 48px; }
+
+  /* Avisos de estoque */
+  .avisos { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .aviso {
+    padding: 11px 16px; border-radius: var(--radius); font-size: 13.5px;
+    display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap;
+  }
+  .aviso b { font-weight: 750; }
+  .aviso.falta { background: #FCE9E8; border: 1px solid #EFC4C1; color: #7C1F1B; }
+  .aviso.baixo { background: #FFF7E0; border: 1px solid #F2DFA4; color: #6E5510; }
+  .aviso.prev  { background: #E5EEFB; border: 1px solid #C2D8F3; color: #1C5CAB; }
+  .aviso.setup { background: #FFF7E0; border: 1px solid #F2DFA4; color: #6E5510; }
+
+  /* ============ Quadro de pedidos ============ */
+  .board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+  .col {
+    flex: 0 0 290px; background: #EDEFF4; border-radius: var(--radius);
+    border: 1px solid var(--hairline); display: flex; flex-direction: column; max-height: calc(100vh - 120px);
+    scroll-snap-align: start;
+  }
+  .col-h {
+    padding: 11px 14px 9px; display: flex; align-items: center; gap: 8px;
+    border-top: 4px solid var(--stc, var(--st-aguardando)); border-radius: var(--radius) var(--radius) 0 0;
+    position: sticky; top: 0; background: inherit; z-index: 1;
+  }
+  .col-h .nm { font-weight: 700; font-size: 13px; letter-spacing: .2px; }
+  .col-h .qt {
+    margin-left: auto; background: var(--surface); border: 1px solid var(--hairline);
+    font-size: 12px; font-weight: 700; color: var(--ink-2); border-radius: 20px; padding: 1px 9px;
+  }
+  .col-b { padding: 4px 8px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 60px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px;
+    padding: 11px 12px 10px; box-shadow: var(--shadow-card); cursor: pointer; transition: box-shadow .15s, transform .15s;
+  }
+  .card:hover { box-shadow: 0 3px 12px rgba(26,31,43,.13); transform: translateY(-1px); }
+  .card .nm { font-weight: 700; font-size: 13.5px; color: var(--ink); }
+  .card .num { font-size: 11px; font-weight: 700; color: var(--ink-3); letter-spacing: .4px; }
+  .card .sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+  .card .sub .sep { color: var(--ink-3); margin: 0 4px; }
+  .card .chips { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+  .card .ft { display: flex; align-items: center; margin-top: 9px; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .chip-b2b { background: var(--b2b-bg); color: var(--b2b-ink); }
+  .chip-b2c { background: var(--b2c-bg); color: var(--b2c-ink); }
+  .chip-neutro { background: var(--navy-tint); color: var(--navy); }
+  .chip-ok { background: var(--ok-bg); color: var(--ok-ink); }
+  .chip-low { background: var(--low-bg); color: var(--low-ink); }
+  .chip-out { background: var(--out-bg); color: var(--out-ink); }
+  .wa {
+    display: inline-flex; align-items: center; gap: 4px;
+    color: #0B7A45; font-size: 12px; font-weight: 600; text-decoration: none;
+    padding: 3px 8px; border-radius: 7px; border: 1px solid #CBE8D8; background: #F0FAF4;
+  }
+  .wa:hover { background: #DFF4E8; }
+  .avancar { margin-left: auto; }
+  .empty { color: var(--ink-3); font-size: 12.5px; text-align: center; padding: 14px 6px; }
+
+  /* ============ Painéis / tabelas ============ */
+  .panel {
+    background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius);
+    box-shadow: var(--shadow-card); padding: 16px 18px; margin-bottom: 16px;
+  }
+  .panel h3 { font-size: 14.5px; color: var(--navy); margin-bottom: 4px; }
+  .panel .hint { font-size: 12.5px; color: var(--ink-3); margin-bottom: 12px; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); padding: 8px 10px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .qbtns { display: inline-flex; gap: 4px; }
+  .qbtn {
+    width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--hairline);
+    background: var(--surface); color: var(--ink-2); font-weight: 700; line-height: 1;
+  }
+  .qbtn:hover { background: var(--navy-tint); color: var(--navy); }
+
+  /* ============ Modal ============ */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(26,31,43,.5); z-index: 100;
+    display: none; align-items: flex-start; justify-content: center; padding: 24px; overflow-y: auto;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-pop);
+    width: 100%; max-width: 760px; display: flex; flex-direction: column; max-height: calc(100vh - 48px);
+  }
+  .modal-h {
+    background: var(--navy); color: #fff; padding: 14px 20px; border-radius: 16px 16px 0 0;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .modal-h .t { font-weight: 700; font-size: 15px; }
+  .modal-h .x { margin-left: auto; background: transparent; border: 0; color: #fff; font-size: 17px; padding: 4px 8px; border-radius: 8px; }
+  .modal-h .x:hover { background: rgba(255,255,255,.15); }
+  .modal-b { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px; -webkit-overflow-scrolling: touch; }
+  .modal-f { padding: 14px 20px; border-top: 1px solid var(--hairline); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .modal-f .right { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); }
+  .field input, .field select, .field textarea {
+    padding: 9px 11px; border: 1px solid var(--hairline); border-radius: 9px; background: var(--surface); outline: none; width: 100%;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: #3A7FD9; box-shadow: 0 0 0 3px rgba(42,120,214,.15); }
+  .field .ro { padding: 9px 11px; background: var(--page); border: 1px solid var(--hairline); border-radius: 9px; color: var(--ink-2); min-height: 38px; }
+  .check-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border: 1px solid var(--hairline); border-radius: 9px; margin-bottom: 6px; background: var(--surface);
+  }
+  .check-row input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--navy); flex: none; }
+  .check-row .cn { font-weight: 600; }
+  .check-row .cq { color: var(--ink-3); font-size: 12.5px; }
+  .check-row .cb { margin-left: auto; }
+  .check-row.done .cn { text-decoration: line-through; color: var(--ink-3); }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--navy-deep); color: #fff; font-size: 13.5px; font-weight: 600;
+    padding: 11px 20px; border-radius: 10px; box-shadow: var(--shadow-pop); opacity: 0;
+    transition: transform .25s, opacity .25s; z-index: 300; max-width: 90vw; text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* BOM */
+  .bom-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .bom-card { border: 1px solid var(--hairline); border-radius: 10px; padding: 12px 14px; background: var(--surface); box-shadow: var(--shadow-card); }
+  .bom-card h4 { font-size: 13.5px; color: var(--navy); margin-bottom: 8px; }
+  .bom-line { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed var(--hairline); }
+  .bom-line:last-of-type { border-bottom: none; }
+  .bom-line .q { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .bom-line .rm { margin-left: auto; border: 0; background: transparent; color: var(--ink-3); font-size: 13px; padding: 2px 6px; border-radius: 6px; }
+  .bom-line .rm:hover { background: var(--out-bg); color: var(--out-ink); }
+  .bom-add { display: flex; gap: 6px; margin-top: 8px; }
+  .bom-add select { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--hairline); border-radius: 8px; }
+  .bom-add input { width: 60px; padding: 6px 8px; border: 1px solid var(--hairline); border-radius: 8px; }
+
+  /* Romaneio (impressão) */
+  #printSheet { display: none; }
+  @media print {
+    body.print-romaneio > *:not(#printSheet) { display: none !important; }
+    body.print-romaneio #printSheet { display: block !important; }
+    #printSheet { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1A1F2B; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  #printSheet .ph { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #2D324B; padding-bottom: 12px; margin-bottom: 16px; }
+  #printSheet .ph img { height: 48px; border-radius: 8px; }
+  #printSheet h1 { font-size: 20px; color: #2D324B; }
+  #printSheet .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; margin-bottom: 18px; font-size: 13.5px; }
+  #printSheet .pgrid b { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: #8A8F9C; }
+  #printSheet table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  #printSheet th, #printSheet td { border: 1px solid #C9CDD6; padding: 7px 10px; text-align: left; }
+  #printSheet th { background: #EAECF3; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; }
+  #printSheet .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 46px; }
+  #printSheet .sign div { border-top: 1px solid #1A1F2B; padding-top: 6px; font-size: 12.5px; text-align: center; color: #4E5666; }
+
+  @media (max-width: 640px) {
+    header { padding: 14px 14px 0; }
+    main { padding: 12px 14px 40px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .col { flex-basis: 86vw; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd-top">
+    <div class="brand">
+      <img class="logo-img" src="img/logo-circulo.png" alt="SAFEBOAT">
+      <div class="hd-title">
+        <span class="t">SAFEBOAT · Operação &amp; Estoque</span>
+        <span class="hd-sub">Do contrato assinado ao kit pronto no barco</span>
+        <span class="sync off" id="sync"><span class="d"></span><span id="syncTxt">conectando…</span></span>
+      </div>
+    </div>
+    <div class="hd-actions">
+      <button class="btn btn-ghost" id="btnRefresh">⟳ Atualizar</button>
+      <button class="btn btn-ghost" id="btnLogout" style="display:none">Sair</button>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="tabs">
+    <button class="tab on" data-view="pedidos">📦 Pedidos de Kit</button>
+    <button class="tab" data-view="estoque">🏷 Estoque</button>
+    <button class="tab" data-view="bom">🔩 Composição do Kit</button>
+  </div>
+</header>
+
+<main>
+  <div class="avisos" id="avisos"></div>
+  <div id="viewPedidos"></div>
+  <div id="viewEstoque" hidden></div>
+  <div id="viewBom" hidden></div>
+</main>
+
+<!-- Ficha do pedido -->
+<div class="overlay" id="pedidoOverlay">
+  <div class="modal">
+    <div class="modal-h"><span class="t" id="pmTitulo">Pedido</span><button class="x" id="pmClose" type="button">✕</button></div>
+    <div class="modal-b" id="pmBody"></div>
+    <div class="modal-f" id="pmFoot"></div>
+  </div>
+</div>
+
+<!-- Novo item de estoque -->
+<div class="overlay" id="itemOverlay">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-h"><span class="t">Novo item de estoque</span><button class="x" id="imClose" type="button">✕</button></div>
+    <div class="modal-b">
+      <div class="field" style="margin-bottom:12px"><label>Nome do item *</label><input id="imNome" placeholder="Ex.: Fusível 5A"></div>
+      <div class="grid2">
+        <div class="field"><label>Categoria</label>
+          <select id="imCat"><option>SAFEBOAT pronto</option><option>Placas</option><option>Componentes</option><option selected>Periféricos</option></select>
+        </div>
+        <div class="field"><label>Unidade</label>
+          <select id="imUn"><option value="un" selected>unidade</option><option value="m">metros</option></select>
+        </div>
+        <div class="field"><label>Quantidade inicial</label><input id="imQtd" type="number" min="0" step="any" value="0"></div>
+        <div class="field"><label>Estoque mínimo (alerta)</label><input id="imMin" type="number" min="0" step="any" value="0"></div>
+      </div>
+    </div>
+    <div class="modal-f"><div class="right">
+      <button class="btn btn-plain" id="imCancel" type="button">Cancelar</button>
+      <button class="btn btn-navy" id="imSalvar" type="button">Adicionar</button>
+    </div></div>
+  </div>
+</div>
+
+<!-- Login da equipe (mesmo padrão do CRM) -->
+<div id="loginOverlay" style="display:none; position:fixed; inset:0; z-index:200; background:var(--navy); align-items:center; justify-content:center; padding:20px;">
+  <div style="width:100%; max-width:400px; background:var(--surface); border-radius:18px; padding:34px 30px; box-shadow:0 20px 60px rgba(0,0,0,.4);">
+    <img src="img/logo-circulo.png" alt="SAFEBOAT" style="height:44px; display:block; margin:0 auto 6px; border-radius:8px;">
+    <div style="text-align:center; font-weight:800; font-size:16px; color:var(--navy); margin-bottom:2px;">Operação &amp; Estoque SAFEBOAT</div>
+    <div style="text-align:center; font-size:12.5px; color:var(--ink-3); margin-bottom:22px;">Acesso restrito à equipe</div>
+    <div class="field" style="margin-bottom:12px;"><label>E-mail corporativo</label><input id="lEmail" type="email" placeholder="voce@safeboat.tech" autocomplete="username"></div>
+    <div class="field" style="margin-bottom:6px;"><label>Senha</label><input id="lSenha" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+    <div id="loginMsg" style="font-size:12.5px; min-height:34px; padding:6px 2px;"></div>
+    <button class="btn btn-navy" id="btnEntrar" style="width:100%; justify-content:center; padding:12px;">Entrar</button>
+    <button class="btn btn-plain" id="btnCriarConta" style="width:100%; justify-content:center; margin-top:10px;">Criar conta (primeiro acesso)</button>
+    <div style="font-size:11.5px; color:var(--ink-3); text-align:center; margin-top:14px;">Somente e-mails @safeboat.tech, @safeboat.ai e @navalcare.com<br>Use o mesmo login do CRM de Leads.</div>
+  </div>
+</div>
+
+<div id="printSheet"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ================================================================
+   SAFEBOAT · Operação & Estoque
+   - Mesmo banco Supabase do CRM de Leads (leads + propostas)
+   - Contrato aceito (propostas.status = 'aceita') → gera pedido de kit
+   - Estoque com reserva automática, baixa na montagem e alertas
+   ================================================================ */
+const DB_CONFIG = {
+  url: 'https://ppdafbzlnjgggycecjhs.supabase.co',
+  anonKey: 'sb_publishable_IN2C9q60_SfQjDgVwGCzrQ_vPCdoADp',
+};
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const digits = (t) => String(t || '').replace(/\D/g, '');
+const waLink = (t) => { const d = digits(t); return d ? 'https://wa.me/' + (d.startsWith('55') ? d : '55' + d) : ''; };
+const fmtData = (d) => { if (!d) return ''; const p = String(d).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d; };
+const fmtQtd = (n, un) => (Number(n) % 1 ? Number(n).toLocaleString('pt-BR') : Number(n).toLocaleString('pt-BR')) + (un && un !== 'un' ? ' ' + un : '');
+const numPad = (n) => String(n || 0).padStart(4, '0');
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+/* ---------------- Modelo de dados ---------------- */
+const PSTATUS = [
+  { id: 'aguardando', label: '📥 Aguardando separação', color: 'var(--st-aguardando)' },
+  { id: 'separando',  label: '🧰 Em separação',         color: 'var(--st-separando)' },
+  { id: 'pronto',     label: '📦 Kit pronto',           color: 'var(--st-pronto)' },
+  { id: 'instalado',  label: '✅ Instalado',            color: 'var(--st-instalado)' },
+];
+const stIdx = (id) => PSTATUS.findIndex((s) => s.id === id);
+const REDE_NOME = { nenhuma: 'Sem rede NMEA/CAN', nmea: 'Rede NMEA', can: 'Rede CAN (conversor)' };
+
+/* Mesma leitura de kit do CRM: marcadores #CAM= #VIB= #UPGRADE #RENOVACAO #B2B= */
+const kitLimpo = (kitStr) => String(kitStr || '').split(' + ')
+  .filter((k) => k && k !== '#UPGRADE' && k !== '#RENOVACAO' && k.indexOf('#B2B=') !== 0 && k.indexOf('#CAM=') !== 0 && k.indexOf('#VIB=') !== 0);
+const camsKit = (kitStr) => { const t = String(kitStr || '').split(' + ').find((k) => k.indexOf('#CAM=') === 0); return t ? Math.max(0, parseInt(t.slice(5), 10) || 0) : 0; };
+const vibsKit = (kitStr) => { const t = String(kitStr || '').split(' + ').find((k) => k.indexOf('#VIB=') === 0); return t ? Math.max(0, parseInt(t.slice(5), 10) || 0) : 0; };
+const isUpgradeKit = (kitStr) => String(kitStr || '').split(' + ').includes('#UPGRADE');
+const isRenovKit = (kitStr) => String(kitStr || '').split(' + ').includes('#RENOVACAO');
+
+/* Componentes efetivos de um pedido: resolve central com/sem NMEA e sirene 12/24V */
+function componentesDe(rede, eletrica, kitStr) {
+  const out = [];
+  kitLimpo(kitStr).forEach((c) => {
+    if (c === 'Central SAFEBOAT') out.push({ comp: 'Central SAFEBOAT · ' + (rede === 'nenhuma' ? 'sem' : 'com') + ' NMEA', n: 1 });
+    else if (c === 'Sirene de alarme') out.push({ comp: 'Sirene de alarme · ' + (eletrica === '24V' ? '24V' : '12V'), n: 1 });
+    else out.push({ comp: c, n: 1 });
+  });
+  const nc = camsKit(kitStr); if (nc) out.push({ comp: 'Câmera Wi-Fi Full HD', n: nc });
+  const nv = vibsKit(kitStr); if (nv) out.push({ comp: 'Sensor VIB', n: nv });
+  return out;
+}
+
+/* Necessidade de estoque (item_id → qtd) de uma lista de componentes.
+   Devolve também os componentes sem composição cadastrada. */
+function necessidade(comps) {
+  const need = new Map(); const semBom = [];
+  comps.forEach(({ comp, n }) => {
+    const linhas = bom.filter((b) => b.componente === comp);
+    if (!linhas.length) { semBom.push(comp); return; }
+    linhas.forEach((b) => need.set(b.item_id, (need.get(b.item_id) || 0) + Number(b.qtd) * n));
+  });
+  return { need, semBom };
+}
+const needPedido = (p) => necessidade(componentesDe(p.rede, p.eletrica, p.kit));
+
+/* ---------------- Estado ---------------- */
+let sb = null, cloudMode = false, userEmail = '';
+let estoque = [], bom = [], pedidos = [], movimentos = [];
+let propostas = [], leads = [];
+let view = 'pedidos';
+let sqlPendente = false;
+
+const configured = DB_CONFIG.url && DB_CONFIG.url.startsWith('https://') && DB_CONFIG.anonKey && DB_CONFIG.anonKey.length > 20;
+const LS = { estoque: 'safeboat-op-estoque-v1', bom: 'safeboat-op-bom-v1', pedidos: 'safeboat-op-pedidos-v1', mov: 'safeboat-op-mov-v1' };
+
+/* Sementes do modo local (mesmos dados do SQL) */
+const SEED_ESTOQUE = [
+  ['sb_nmea','SAFEBOAT pronto · com NMEA','SAFEBOAT pronto',10,3,'un'],['sb_sem_nmea','SAFEBOAT pronto · sem NMEA','SAFEBOAT pronto',6,2,'un'],
+  ['sb_construcao','SAFEBOAT em construção','SAFEBOAT pronto',17,0,'un'],['placa_v54','Placa V5.4','Placas',3,0,'un'],
+  ['placa_ads_v54','Placa ADS V5.4','Placas',9,0,'un'],['placa_v53','Placa V5.3','Placas',3,0,'un'],['placa_v51','Placa V5.1','Placas',7,0,'un'],
+  ['placa_v3','Placa V3','Placas',82,0,'un'],['placa_nmea','Placa NMEA','Placas',10,2,'un'],['modem','Modem','Componentes',3,2,'un'],
+  ['ublox','Ublox (GPS)','Componentes',11,3,'un'],['multisensor','Multisensor','Componentes',67,10,'un'],['chicote','Chicote','Periféricos',21,5,'un'],
+  ['sirene12','Sirene 12V','Periféricos',25,5,'un'],['sirene24','Sirene 24V','Periféricos',8,2,'un'],['ant_lte','Antena LTE','Periféricos',22,5,'un'],
+  ['ant_gps','Antena GPS','Periféricos',45,5,'un'],['sup_femea','Suporte fêmea','Periféricos',1,2,'un'],['sup_macho','Suporte macho','Periféricos',17,5,'un'],
+  ['sup_sensor_alag','Suporte do sensor de alagamento','Periféricos',29,5,'un'],['sensor_alag','Sensor de alagamento','Periféricos',48,10,'un'],
+  ['cabo_nmea','Cabo NMEA','Periféricos',18,10,'m'],['camera','Câmera Wi-Fi Full HD','Periféricos',5,1,'un'],
+  ['sensor_fumaca','Sensor de fumaça','Periféricos',0,0,'un'],['t_nmea','T NMEA','Periféricos',0,0,'un'],
+  ['conversor_j1939','Conversor J1939-NMEA','Periféricos',0,0,'un'],['sensor_bateria','Sensor de consumo de bateria','Periféricos',0,0,'un'],
+  ['vib','Sensor VIB','Periféricos',0,0,'un'],
+].map(([id,nome,categoria,qtd,minimo,unidade], i) => ({ id, nome, categoria, qtd, minimo, unidade, ord: i }));
+const SEED_BOM = [
+  ['Central SAFEBOAT · com NMEA','sb_nmea',1],['Central SAFEBOAT · com NMEA','chicote',1],['Central SAFEBOAT · com NMEA','ant_lte',1],
+  ['Central SAFEBOAT · com NMEA','ant_gps',1],['Central SAFEBOAT · com NMEA','sup_macho',1],
+  ['Central SAFEBOAT · sem NMEA','sb_sem_nmea',1],['Central SAFEBOAT · sem NMEA','chicote',1],['Central SAFEBOAT · sem NMEA','ant_lte',1],
+  ['Central SAFEBOAT · sem NMEA','ant_gps',1],['Central SAFEBOAT · sem NMEA','sup_macho',1],
+  ['Sensor de alagamento','sensor_alag',1],['Sensor de alagamento','sup_sensor_alag',1],
+  ['Sirene de alarme · 12V','sirene12',1],['Sirene de alarme · 24V','sirene24',1],
+  ['Sensor de fumaça','sensor_fumaca',1],['T NMEA','t_nmea',1],['Cabo NMEA','cabo_nmea',6],
+  ['Conversor J1939-NMEA','conversor_j1939',1],['Sensor de consumo de bateria','sensor_bateria',1],
+  ['Câmera Wi-Fi Full HD','camera',1],['Sensor VIB','vib',1],
+].map(([componente, item_id, qtd], i) => ({ id: i + 1, componente, item_id, qtd }));
+
+function persistLocal() {
+  try {
+    localStorage.setItem(LS.estoque, JSON.stringify(estoque));
+    localStorage.setItem(LS.bom, JSON.stringify(bom));
+    localStorage.setItem(LS.pedidos, JSON.stringify(pedidos));
+    localStorage.setItem(LS.mov, JSON.stringify(movimentos.slice(0, 100)));
+  } catch (e) {}
+}
+function loadLocal() {
+  try {
+    estoque = JSON.parse(localStorage.getItem(LS.estoque)) || SEED_ESTOQUE;
+    bom = JSON.parse(localStorage.getItem(LS.bom)) || SEED_BOM;
+    pedidos = JSON.parse(localStorage.getItem(LS.pedidos)) || [];
+    movimentos = JSON.parse(localStorage.getItem(LS.mov)) || [];
+  } catch (e) { estoque = SEED_ESTOQUE; bom = SEED_BOM; pedidos = []; movimentos = []; }
+}
+
+/* ---------------- Carga do banco ---------------- */
+const PROP_COLS = 'id,numero,cliente,barco,modelo,rede,kit,segmento,plano,valor,status,lead_id,resp,created_at,aceite_nome,aceite_at';
+const LEAD_COLS = 'id,nome,tel,email,cidade,empresa,barco';
+
+async function loadAll(notify) {
+  if (!cloudMode) { loadLocal(); render(); return; }
+  const [est, bo, ped, mov, pr, ld] = await Promise.all([
+    sb.from('op_estoque').select('*').order('ord'),
+    sb.from('op_bom').select('*').order('componente'),
+    sb.from('op_pedidos').select('*').order('created_at', { ascending: false }),
+    sb.from('op_movimentos').select('*').order('created_at', { ascending: false }).limit(25),
+    sb.from('propostas').select(PROP_COLS).order('created_at', { ascending: false }),
+    sb.from('leads').select(LEAD_COLS),
+  ]);
+  if (est.error && /relation|does not exist|schema cache/i.test(est.error.message || '')) {
+    sqlPendente = true; loadLocal(); render(); return;
+  }
+  sqlPendente = false;
+  if (!est.error) estoque = est.data || [];
+  if (!bo.error) bom = bo.data || [];
+  if (!ped.error) pedidos = ped.data || [];
+  if (!mov.error) movimentos = mov.data || [];
+  if (!pr.error) propostas = pr.data || [];
+  if (!ld.error) leads = ld.data || [];
+  await syncPedidos();
+  render();
+  if (notify) toast('Dados atualizados');
+}
+
+/* Contratos aceitos que ainda não viraram pedido → cria automaticamente */
+async function syncPedidos() {
+  const existentes = new Set(pedidos.map((p) => String(p.proposta_id)));
+  const novas = propostas.filter((p) => p.status === 'aceita' && !existentes.has(String(p.id)));
+  for (const pr of novas) {
+    const comps = componentesDe(pr.rede, '12V', pr.kit);
+    if (!comps.length) continue; // renovação pura: nada a montar
+    const ld = pr.lead_id ? leads.find((l) => String(l.id) === String(pr.lead_id)) : null;
+    const row = {
+      proposta_id: String(pr.id),
+      numero: pr.numero,
+      cliente: pr.cliente || (ld && ld.nome) || '',
+      barco: pr.barco || (ld && ld.barco) || '',
+      modelo: pr.modelo || '',
+      rede: pr.rede || 'nenhuma',
+      kit: pr.kit || '',
+      segmento: pr.segmento || 'B2C',
+      plano: pr.plano || '',
+      tel: (ld && ld.tel) || '',
+      email: (ld && ld.email) || '',
+      cidade: (ld && ld.cidade) || '',
+      marina: (ld && ld.empresa) || '',
+      endereco: '',
+      eletrica: '12V',
+      status: 'aguardando',
+      notas: isUpgradeKit(pr.kit) ? 'Upgrade de cliente atual — sistema base já instalado a bordo.' : (isRenovKit(pr.kit) ? 'Renovação de contrato com adição de equipamentos.' : ''),
+      aceite_at: pr.aceite_at || null,
+    };
+    if (cloudMode) {
+      const { data, error } = await sb.from('op_pedidos').insert(row).select();
+      if (!error && data) { pedidos.unshift(data[0]); toast('📦 Novo pedido: contrato Nº ' + numPad(pr.numero) + ' — ' + row.cliente); }
+      else if (error) console.error(error);
+    } else {
+      row.id = Date.now() + Math.random();
+      row.checklist = {}; row.baixado = false; row.created_at = new Date().toISOString();
+      pedidos.unshift(row); persistLocal();
+    }
+  }
+}
+
+async function pedidoUpdate(id, patch) {
+  const local = pedidos.find((p) => String(p.id) === String(id));
+  if (local) Object.assign(local, patch);
+  patch.updated_at = new Date().toISOString();
+  if (cloudMode) {
+    const { error } = await sb.from('op_pedidos').update(patch).eq('id', id);
+    if (error) { toast('⚠ Erro ao sincronizar pedido'); console.error(error); }
+  } else persistLocal();
+}
+async function pedidoDelete(id) {
+  pedidos = pedidos.filter((p) => String(p.id) !== String(id));
+  if (cloudMode) {
+    const { error } = await sb.from('op_pedidos').delete().eq('id', id);
+    if (error) { toast('⚠ Erro ao excluir'); console.error(error); }
+  } else persistLocal();
+}
+async function itemUpdate(id, patch) {
+  const it = estoque.find((i) => i.id === id);
+  if (it) Object.assign(it, patch);
+  patch.updated_at = new Date().toISOString();
+  if (cloudMode) {
+    const { error } = await sb.from('op_estoque').update(patch).eq('id', id);
+    if (error) { toast('⚠ Erro ao sincronizar estoque'); console.error(error); }
+  } else persistLocal();
+}
+async function movInsert(item_id, delta, motivo, pedido_id) {
+  const rec = { item_id, delta, motivo: motivo || '', pedido_id: pedido_id || null, autor: userEmail, created_at: new Date().toISOString() };
+  movimentos.unshift(rec);
+  if (cloudMode) {
+    const { error } = await sb.from('op_movimentos').insert({ item_id, delta, motivo: rec.motivo, pedido_id: rec.pedido_id, autor: userEmail });
+    if (error) console.error(error);
+  } else persistLocal();
+}
+
+/* ---------------- Cálculos de estoque ---------------- */
+function reservas() {
+  const res = new Map();
+  pedidos.filter((p) => (p.status === 'aguardando' || p.status === 'separando') && !p.baixado).forEach((p) => {
+    needPedido(p).need.forEach((q, id) => res.set(id, (res.get(id) || 0) + q));
+  });
+  return res;
+}
+function previsao() {
+  const prev = new Map();
+  propostas.filter((p) => p.status !== 'aceita').forEach((p) => {
+    necessidade(componentesDe(p.rede, '12V', p.kit)).need.forEach((q, id) => prev.set(id, (prev.get(id) || 0) + q));
+  });
+  return prev;
+}
+const itemById = (id) => estoque.find((i) => i.id === id);
+
+function calcAlertas() {
+  const res = reservas(); const prev = previsao();
+  const falta = [], baixo = [], futuro = [];
+  estoque.forEach((it) => {
+    if (it.id === 'sb_construcao') return; // em construção não conta como disponível
+    const disp = Number(it.qtd) - (res.get(it.id) || 0);
+    if (disp < 0) falta.push({ it, falta: -disp });
+    else if (Number(it.minimo) > 0 && Number(it.qtd) <= Number(it.minimo)) baixo.push(it);
+    const dispFuturo = disp - (prev.get(it.id) || 0);
+    if (disp >= 0 && dispFuturo < 0) futuro.push({ it, falta: -dispFuturo });
+  });
+  return { falta, baixo, futuro, res, prev };
+}
+
+/* Este kit pode ser montado agora com o que há na prateleira? */
+function pedidoDisponibilidade(p) {
+  const { need, semBom } = needPedido(p);
+  const faltando = [];
+  need.forEach((q, id) => {
+    const it = itemById(id);
+    if (!it || Number(it.qtd) < q) faltando.push({ id, nome: it ? it.nome : id, precisa: q, tem: it ? Number(it.qtd) : 0 });
+  });
+  return { faltando, semBom, ok: !faltando.length };
+}
+
+/* ---------------- Render ---------------- */
+function render() {
+  renderKpis();
+  renderAvisos();
+  $('#viewPedidos').hidden = view !== 'pedidos';
+  $('#viewEstoque').hidden = view !== 'estoque';
+  $('#viewBom').hidden = view !== 'bom';
+  if (view === 'pedidos') renderPedidos();
+  if (view === 'estoque') renderEstoque();
+  if (view === 'bom') renderBom();
+}
+
+function renderKpis() {
+  const n = (st) => pedidos.filter((p) => p.status === st).length;
+  const { falta, baixo } = calcAlertas();
+  $('#kpis').innerHTML = [
+    { v: n('aguardando'), l: '📥 Aguardando separação', d: 'contratos assinados' },
+    { v: n('separando'), l: '🧰 Em separação', d: 'kits sendo montados' },
+    { v: n('pronto'), l: '📦 Kits prontos', d: 'aguardando instalação' },
+    { v: n('instalado'), l: '✅ Instalados', d: 'total histórico' },
+    { v: falta.length, l: '🚨 Itens em falta', d: 'para pedidos abertos', alert: falta.length > 0 },
+    { v: baixo.length, l: '⚠ Abaixo do mínimo', d: 'repor estoque', alert: baixo.length > 0 },
+  ].map((k) => '<div class="kpi' + (k.alert ? ' alert' : '') + '"><div class="v">' + k.v + '</div><div class="l">' + k.l + '</div><div class="d">' + k.d + '</div></div>').join('');
+}
+
+function renderAvisos() {
+  const box = $('#avisos');
+  const html = [];
+  if (sqlPendente) {
+    html.push('<div class="aviso setup">⚙ <b>Banco ainda não preparado:</b> rode o arquivo <b>sql/operacao-estoque.sql</b> no Supabase (Dashboard → SQL Editor → Run) e clique em Atualizar. Enquanto isso a página funciona em modo local, sem sincronizar com a equipe.</div>');
+  }
+  if (!cloudMode && !sqlPendente && configured) { /* aguardando login */ }
+  const { falta, baixo, futuro } = calcAlertas();
+  if (falta.length) {
+    html.push('<div class="aviso falta">🚨 <b>Falta de estoque para os pedidos abertos:</b> ' +
+      falta.map((f) => esc(f.it.nome) + ' (faltam ' + fmtQtd(f.falta, f.it.unidade) + ')').join(' · ') + '</div>');
+  }
+  if (baixo.length) {
+    html.push('<div class="aviso baixo">⚠ <b>Estoque no mínimo ou abaixo:</b> ' +
+      baixo.map((it) => esc(it.nome) + ' (' + fmtQtd(it.qtd, it.unidade) + ' / mín. ' + fmtQtd(it.minimo, it.unidade) + ')').join(' · ') + '</div>');
+  }
+  if (futuro.length) {
+    html.push('<div class="aviso prev">📈 <b>Alerta antecipado — se as propostas em aberto fecharem, vai faltar:</b> ' +
+      futuro.map((f) => esc(f.it.nome) + ' (' + fmtQtd(f.falta, f.it.unidade) + ')').join(' · ') + '</div>');
+  }
+  box.innerHTML = html.join('');
+}
+
+/* ---- Pedidos (quadro) ---- */
+function renderPedidos() {
+  const cols = PSTATUS.map((st) => {
+    const list = pedidos.filter((p) => p.status === st.id);
+    const cards = list.map((p) => {
+      const disp = pedidoDisponibilidade(p);
+      const chip = p.baixado
+        ? '<span class="chip chip-ok">✔ baixado no estoque</span>'
+        : (disp.ok ? '<span class="chip chip-ok">✔ estoque OK</span>'
+                   : '<span class="chip chip-out">⚠ falta ' + disp.faltando.length + ' ite' + (disp.faltando.length > 1 ? 'ns' : 'm') + '</span>');
+      const nxt = stIdx(p.status) < PSTATUS.length - 1 ? PSTATUS[stIdx(p.status) + 1] : null;
+      const local = [p.marina, p.cidade].filter(Boolean).join(' · ');
+      return '<div class="card" data-id="' + esc(p.id) + '">' +
+        '<div class="num">CONTRATO Nº ' + numPad(p.numero) + (p.aceite_at ? ' · assinado ' + fmtData(p.aceite_at) : '') + '</div>' +
+        '<div class="nm">' + esc(p.cliente || '—') + '</div>' +
+        '<div class="sub">🚤 ' + esc(p.barco || 's/ nome') + (p.modelo ? '<span class="sep">·</span>' + esc(p.modelo) : '') + '</div>' +
+        (local ? '<div class="sub">📍 ' + esc(local) + '</div>' : '') +
+        '<div class="chips">' +
+          '<span class="chip ' + (p.segmento === 'B2B' ? 'chip-b2b' : 'chip-b2c') + '">' + esc(p.segmento || 'B2C') + '</span>' +
+          '<span class="chip chip-neutro">' + esc(REDE_NOME[p.rede] || p.rede || '') + '</span>' +
+          '<span class="chip chip-neutro">⚡ ' + esc(p.eletrica || '12V') + '</span>' +
+          (camsKit(p.kit) ? '<span class="chip chip-neutro">📷 ' + camsKit(p.kit) + '× câmera</span>' : '') +
+          (vibsKit(p.kit) ? '<span class="chip chip-neutro">📳 ' + vibsKit(p.kit) + '× VIB</span>' : '') +
+          chip +
+        '</div>' +
+        '<div class="ft">' +
+          (p.tel ? '<a class="wa" href="' + waLink(p.tel) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">🟢 WhatsApp</a>' : '') +
+          (nxt ? '<button class="btn btn-plain btn-sm avancar" data-adv="' + esc(p.id) + '">' + nxt.label.slice(0, 2) + ' Avançar</button>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+    return '<div class="col" style="--stc:' + st.color + '">' +
+      '<div class="col-h"><span class="nm">' + st.label + '</span><span class="qt">' + list.length + '</span></div>' +
+      '<div class="col-b">' + (cards || '<div class="empty">Nenhum pedido aqui.</div>') + '</div></div>';
+  }).join('');
+  $('#viewPedidos').innerHTML =
+    '<div class="board">' + cols + '</div>' +
+    '<div style="font-size:12.5px;color:var(--ink-3);margin-top:4px">Os pedidos são criados automaticamente quando o cliente assina o contrato (proposta aceita no CRM). Toque no cartão para abrir a ficha completa, o checklist de separação e o romaneio de impressão.</div>';
+  $('#viewPedidos').querySelectorAll('.card').forEach((el) => {
+    el.addEventListener('click', () => openPedido(el.dataset.id));
+  });
+  $('#viewPedidos').querySelectorAll('[data-adv]').forEach((el) => {
+    el.addEventListener('click', (e) => { e.stopPropagation(); avancarPedido(el.dataset.adv); });
+  });
+}
+
+/* ---- Estoque ---- */
+function renderEstoque() {
+  const { res, prev } = (function () { const a = calcAlertas(); return a; })();
+  const cats = [...new Set(estoque.map((i) => i.categoria))];
+  const tabelas = cats.map((cat) => {
+    const rows = estoque.filter((i) => i.categoria === cat).map((it) => {
+      const reservado = res.get(it.id) || 0;
+      const previsto = prev.get(it.id) || 0;
+      const disp = Number(it.qtd) - reservado;
+      const status = it.id === 'sb_construcao'
+        ? '<span class="chip chip-neutro">🔧 produção</span>'
+        : disp < 0 ? '<span class="chip chip-out">falta ' + fmtQtd(-disp, it.unidade) + '</span>'
+        : (Number(it.minimo) > 0 && Number(it.qtd) <= Number(it.minimo)) ? '<span class="chip chip-low">repor</span>'
+        : '<span class="chip chip-ok">ok</span>';
+      return '<tr>' +
+        '<td><b>' + esc(it.nome) + '</b></td>' +
+        '<td class="num">' + fmtQtd(it.qtd, it.unidade) + '</td>' +
+        '<td class="num" title="Reservado pelos pedidos abertos">' + (reservado ? fmtQtd(reservado, it.unidade) : '—') + '</td>' +
+        '<td class="num"><b>' + fmtQtd(disp, it.unidade) + '</b></td>' +
+        '<td class="num" title="Demanda se as propostas em aberto fecharem">' + (previsto ? fmtQtd(previsto, it.unidade) : '—') + '</td>' +
+        '<td class="num"><a href="#" data-min="' + esc(it.id) + '" style="color:var(--ink-2)">' + fmtQtd(it.minimo, it.unidade) + ' ✎</a></td>' +
+        '<td>' + status + '</td>' +
+        '<td><span class="qbtns">' +
+          '<button class="qbtn" data-dec="' + esc(it.id) + '" title="− 1">−</button>' +
+          '<button class="qbtn" data-inc="' + esc(it.id) + '" title="+ 1">+</button>' +
+          '<button class="qbtn" data-adj="' + esc(it.id) + '" title="Ajustar quantidade" style="width:auto;padding:0 8px">±</button>' +
+        '</span></td>' +
+      '</tr>';
+    }).join('');
+    return '<div class="panel"><h3>' + esc(cat) + '</h3><div class="tbl-wrap"><table>' +
+      '<tr><th>Item</th><th class="num">Em estoque</th><th class="num">Reservado</th><th class="num">Disponível</th><th class="num">Previsto</th><th class="num">Mínimo</th><th>Status</th><th></th></tr>' +
+      rows + '</table></div></div>';
+  }).join('');
+  const movHtml = movimentos.slice(0, 20).map((m) => {
+    const it = itemById(m.item_id);
+    return '<tr><td>' + fmtData(m.created_at) + '</td><td>' + esc(it ? it.nome : m.item_id) + '</td>' +
+      '<td class="num" style="color:' + (m.delta < 0 ? 'var(--out-ink)' : 'var(--ok-ink)') + ';font-weight:700">' + (m.delta > 0 ? '+' : '') + m.delta + '</td>' +
+      '<td>' + esc(m.motivo || '') + '</td><td>' + esc((m.autor || '').split('@')[0]) + '</td></tr>';
+  }).join('');
+  $('#viewEstoque').innerHTML =
+    '<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn btn-navy" id="btnNovoItem">＋ Novo item</button></div>' +
+    tabelas +
+    '<div class="panel"><h3>Últimas movimentações</h3><div class="hint">Entradas e saídas registradas (baixas de kit e ajustes manuais)</div>' +
+    '<div class="tbl-wrap"><table><tr><th>Data</th><th>Item</th><th class="num">Δ</th><th>Motivo</th><th>Por</th></tr>' +
+    (movHtml || '<tr><td colspan="5" class="empty">Nenhuma movimentação ainda.</td></tr>') + '</table></div></div>';
+
+  $('#btnNovoItem').addEventListener('click', () => { $('#itemOverlay').classList.add('open'); });
+  $('#viewEstoque').querySelectorAll('[data-inc]').forEach((b) => b.addEventListener('click', () => ajusteRapido(b.dataset.inc, 1)));
+  $('#viewEstoque').querySelectorAll('[data-dec]').forEach((b) => b.addEventListener('click', () => ajusteRapido(b.dataset.dec, -1)));
+  $('#viewEstoque').querySelectorAll('[data-adj]').forEach((b) => b.addEventListener('click', () => ajusteManual(b.dataset.adj)));
+  $('#viewEstoque').querySelectorAll('[data-min]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); editarMinimo(a.dataset.min); }));
+}
+
+async function ajusteRapido(id, delta) {
+  const it = itemById(id); if (!it) return;
+  const novo = Number(it.qtd) + delta;
+  if (novo < 0) { toast('Quantidade não pode ficar negativa'); return; }
+  await itemUpdate(id, { qtd: novo });
+  await movInsert(id, delta, 'Ajuste rápido');
+  render();
+}
+async function ajusteManual(id) {
+  const it = itemById(id); if (!it) return;
+  const v = prompt('Ajustar "' + it.nome + '" — informe a variação (ex.: 10 para entrada, -3 para saída):', '');
+  if (v === null) return;
+  const delta = Number(String(v).replace(',', '.'));
+  if (!delta || isNaN(delta)) { toast('Valor inválido'); return; }
+  const motivo = prompt('Motivo (ex.: compra, perda, devolução):', delta > 0 ? 'Entrada de compra' : 'Saída manual') || '';
+  const novo = Number(it.qtd) + delta;
+  if (novo < 0) { toast('Quantidade não pode ficar negativa'); return; }
+  await itemUpdate(id, { qtd: novo });
+  await movInsert(id, delta, motivo);
+  render();
+  toast('Estoque de ' + it.nome + ' atualizado: ' + fmtQtd(novo, it.unidade));
+}
+async function editarMinimo(id) {
+  const it = itemById(id); if (!it) return;
+  const v = prompt('Estoque mínimo para alerta de "' + it.nome + '":', it.minimo);
+  if (v === null) return;
+  const m = Number(String(v).replace(',', '.'));
+  if (isNaN(m) || m < 0) { toast('Valor inválido'); return; }
+  await itemUpdate(id, { minimo: m });
+  render();
+}
+
+/* Novo item */
+$('#imClose').addEventListener('click', () => $('#itemOverlay').classList.remove('open'));
+$('#imCancel').addEventListener('click', () => $('#itemOverlay').classList.remove('open'));
+$('#imSalvar').addEventListener('click', async () => {
+  const nome = $('#imNome').value.trim();
+  if (!nome) { toast('Informe o nome do item'); return; }
+  const id = nome.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+  if (itemById(id)) { toast('Já existe um item com esse nome'); return; }
+  const row = { id, nome, categoria: $('#imCat').value, qtd: Number($('#imQtd').value) || 0, minimo: Number($('#imMin').value) || 0, unidade: $('#imUn').value, ord: 99 };
+  if (cloudMode) {
+    const { error } = await sb.from('op_estoque').insert(row);
+    if (error) { toast('⚠ Erro ao criar item'); console.error(error); return; }
+  }
+  estoque.push(row);
+  if (!cloudMode) persistLocal();
+  if (row.qtd) await movInsert(id, row.qtd, 'Saldo inicial');
+  $('#itemOverlay').classList.remove('open');
+  $('#imNome').value = ''; $('#imQtd').value = '0'; $('#imMin').value = '0';
+  render();
+  toast('Item adicionado ao estoque');
+});
+
+/* ---- Composição do kit (BOM) ---- */
+function renderBom() {
+  const comps = [...new Set(bom.map((b) => b.componente))].sort();
+  const cards = comps.map((comp) => {
+    const linhas = bom.filter((b) => b.componente === comp).map((b) => {
+      const it = itemById(b.item_id);
+      return '<div class="bom-line"><span>' + esc(it ? it.nome : b.item_id) + '</span>' +
+        '<a href="#" class="q" data-bqtd="' + esc(b.id) + '" title="Editar quantidade">× ' + fmtQtd(b.qtd, it && it.unidade) + ' ✎</a>' +
+        '<button class="rm" data-brm="' + esc(b.id) + '" title="Remover">✕</button></div>';
+    }).join('');
+    const opts = estoque.map((i) => '<option value="' + esc(i.id) + '">' + esc(i.nome) + '</option>').join('');
+    return '<div class="bom-card"><h4>' + esc(comp) + '</h4>' + linhas +
+      '<div class="bom-add"><select data-bsel="' + esc(comp) + '">' + opts + '</select>' +
+      '<input type="number" min="0.5" step="any" value="1" data-bn="' + esc(comp) + '">' +
+      '<button class="btn btn-plain btn-sm" data-badd="' + esc(comp) + '">＋</button></div></div>';
+  }).join('');
+  $('#viewBom').innerHTML =
+    '<div class="panel"><h3>🔩 Composição do kit por componente do contrato</h3>' +
+    '<div class="hint">Cada componente que aparece na proposta consome estes itens do estoque. "Central SAFEBOAT" usa a versão com ou sem NMEA conforme a rede do contrato; a sirene segue a elétrica do barco (12V/24V) definida na ficha do pedido. Ajuste aqui e a reserva/baixa de todos os pedidos passa a usar a nova composição.</div>' +
+    '<div class="bom-grid">' + cards + '</div>' +
+    '<div style="margin-top:14px"><button class="btn btn-navy" id="btnNovoComp">＋ Novo componente</button></div></div>';
+
+  $('#viewBom').querySelectorAll('[data-badd]').forEach((b) => b.addEventListener('click', async () => {
+    const comp = b.dataset.badd;
+    const sel = $('#viewBom').querySelector('[data-bsel="' + CSS.escape(comp) + '"]');
+    const n = Number($('#viewBom').querySelector('[data-bn="' + CSS.escape(comp) + '"]').value) || 1;
+    await bomAdd(comp, sel.value, n);
+  }));
+  $('#viewBom').querySelectorAll('[data-brm]').forEach((b) => b.addEventListener('click', async () => {
+    const linha = bom.find((x) => String(x.id) === String(b.dataset.brm));
+    if (!linha || !confirm('Remover este item da composição?')) return;
+    bom = bom.filter((x) => String(x.id) !== String(linha.id));
+    if (cloudMode) { const { error } = await sb.from('op_bom').delete().eq('id', linha.id); if (error) console.error(error); }
+    else persistLocal();
+    render();
+  }));
+  $('#viewBom').querySelectorAll('[data-bqtd]').forEach((a) => a.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const linha = bom.find((x) => String(x.id) === String(a.dataset.bqtd));
+    if (!linha) return;
+    const v = prompt('Quantidade consumida por kit:', linha.qtd);
+    if (v === null) return;
+    const q = Number(String(v).replace(',', '.'));
+    if (!q || q <= 0) { toast('Valor inválido'); return; }
+    linha.qtd = q;
+    if (cloudMode) { const { error } = await sb.from('op_bom').update({ qtd: q }).eq('id', linha.id); if (error) console.error(error); }
+    else persistLocal();
+    render();
+  }));
+  $('#btnNovoComp').addEventListener('click', async () => {
+    const comp = prompt('Nome do componente (exatamente como aparece na proposta):');
+    if (!comp || !comp.trim()) return;
+    await bomAdd(comp.trim(), estoque[0].id, 1);
+  });
+}
+async function bomAdd(componente, item_id, qtd) {
+  if (bom.some((b) => b.componente === componente && b.item_id === item_id)) { toast('Este item já está na composição'); return; }
+  const row = { componente, item_id, qtd };
+  if (cloudMode) {
+    const { data, error } = await sb.from('op_bom').insert(row).select();
+    if (error) { toast('⚠ Erro ao salvar composição'); console.error(error); return; }
+    bom.push(data[0]);
+  } else { row.id = Date.now(); bom.push(row); persistLocal(); }
+  render();
+}
+
+/* ---------------- Ficha do pedido ---------------- */
+let pedidoAberto = null;
+
+function openPedido(id) {
+  const p = pedidos.find((x) => String(x.id) === String(id));
+  if (!p) return;
+  pedidoAberto = p;
+  $('#pmTitulo').textContent = 'Pedido · Contrato Nº ' + numPad(p.numero) + ' — ' + (p.cliente || '');
+  const disp = pedidoDisponibilidade(p);
+  const { need, semBom } = needPedido(p);
+  const check = p.checklist || {};
+  const itensHtml = [...need.entries()].map(([itemId, q]) => {
+    const it = itemById(itemId);
+    const tem = it ? Number(it.qtd) : 0;
+    const okItem = tem >= q;
+    const done = !!check[itemId];
+    return '<div class="check-row' + (done ? ' done' : '') + '">' +
+      '<input type="checkbox" data-chk="' + esc(itemId) + '"' + (done ? ' checked' : '') + '>' +
+      '<span class="cn">' + esc(it ? it.nome : itemId) + '</span>' +
+      '<span class="cq">× ' + fmtQtd(q, it && it.unidade) + '</span>' +
+      '<span class="cb">' + (p.baixado ? '<span class="chip chip-ok">baixado</span>'
+        : okItem ? '<span class="chip chip-ok">disponível</span>'
+        : '<span class="chip chip-out">falta ' + fmtQtd(q - tem, it && it.unidade) + '</span>') + '</span>' +
+    '</div>';
+  }).join('');
+  const componentes = componentesDe(p.rede, p.eletrica, p.kit).map((c) => c.comp + (c.n > 1 ? ' × ' + c.n : '')).join('  ·  ');
+  $('#pmBody').innerHTML =
+    '<div class="grid2">' +
+      '<div class="field"><label>Cliente</label><div class="ro">' + esc(p.cliente || '—') + '</div></div>' +
+      '<div class="field"><label>Contrato</label><div class="ro">Nº ' + numPad(p.numero) + (p.aceite_at ? ' · assinado em ' + fmtData(p.aceite_at) : '') + '</div></div>' +
+      '<div class="field"><label>Barco</label><div class="ro">' + esc(p.barco || '—') + '</div></div>' +
+      '<div class="field"><label>Modelo</label><div class="ro">' + esc(p.modelo || '—') + '</div></div>' +
+      '<div class="field"><label>Telefone</label><div class="ro">' + esc(p.tel || '—') +
+        (p.tel ? ' <a class="wa" style="margin-left:8px" href="' + waLink(p.tel) + '" target="_blank" rel="noopener">🟢 WhatsApp</a>' : '') + '</div></div>' +
+      '<div class="field"><label>E-mail</label><div class="ro">' + esc(p.email || '—') + '</div></div>' +
+      '<div class="field"><label>Segmento · Plano · Rede</label><div class="ro">' + esc(p.segmento || '') + ' · ' + esc(p.plano || 's/ plano') + ' · ' + esc(REDE_NOME[p.rede] || p.rede || '') + '</div></div>' +
+      '<div class="field"><label>Sistema elétrico do barco</label><select id="pmEletrica"><option' + (p.eletrica !== '24V' ? ' selected' : '') + '>12V</option><option' + (p.eletrica === '24V' ? ' selected' : '') + '>24V</option></select></div>' +
+      '<div class="field"><label>Cidade / Região</label><input id="pmCidade" value="' + esc(p.cidade || '') + '" placeholder="Ex.: Florianópolis"></div>' +
+      '<div class="field"><label>Marina / Local</label><input id="pmMarina" value="' + esc(p.marina || '') + '" placeholder="Ex.: Iate Clube de Santa Catarina"></div>' +
+      '<div class="field full"><label>Endereço de instalação</label><textarea id="pmEndereco" rows="2" placeholder="Endereço completo, vaga/poita, ponto de referência…">' + esc(p.endereco || '') + '</textarea></div>' +
+      '<div class="field full"><label>Observações para a operação</label><textarea id="pmNotas" rows="2" placeholder="Agendamento, acesso à marina, particularidades do barco…">' + esc(p.notas || '') + '</textarea></div>' +
+      '<div class="field full"><label>Kit contratado</label><div class="ro" style="line-height:1.7">' + esc(componentes || '—') + '</div></div>' +
+      '<div class="field full"><label>Checklist de separação · itens do estoque</label>' + (itensHtml || '<div class="ro">Nenhum item de estoque mapeado para este kit.</div>') +
+      (semBom.length ? '<div class="aviso baixo" style="margin-top:6px">⚠ Sem composição cadastrada para: <b>' + semBom.map(esc).join(', ') + '</b> — cadastre na aba "Composição do Kit".</div>' : '') +
+      (!p.baixado && !disp.ok ? '<div class="aviso falta" style="margin-top:6px">🚨 Estoque insuficiente para montar este kit agora.</div>' : '') +
+      '</div>' +
+    '</div>';
+
+  const i = stIdx(p.status);
+  $('#pmFoot').innerHTML =
+    '<button class="btn btn-danger btn-sm" id="pmExcluir">Excluir</button>' +
+    '<button class="btn btn-plain" id="pmPrint">🖨 Romaneio</button>' +
+    '<div class="right">' +
+      (i > 0 ? '<button class="btn btn-plain" id="pmVoltar">← ' + PSTATUS[i - 1].label + '</button>' : '') +
+      '<button class="btn btn-navy" id="pmSalvar">💾 Salvar</button>' +
+      (i < PSTATUS.length - 1 ? '<button class="btn btn-green" id="pmAvancar">' + PSTATUS[i + 1].label + ' →</button>' : '') +
+    '</div>';
+
+  $('#pmBody').querySelectorAll('[data-chk]').forEach((c) => c.addEventListener('change', async () => {
+    const chk = Object.assign({}, pedidoAberto.checklist || {});
+    if (c.checked) chk[c.dataset.chk] = true; else delete chk[c.dataset.chk];
+    pedidoAberto.checklist = chk;
+    c.closest('.check-row').classList.toggle('done', c.checked);
+    await pedidoUpdate(pedidoAberto.id, { checklist: chk });
+  }));
+  $('#pmSalvar').addEventListener('click', async () => { await salvarFicha(); closePedido(); render(); toast('Pedido salvo'); });
+  $('#pmPrint').addEventListener('click', async () => { await salvarFicha(); imprimirRomaneio(pedidoAberto); });
+  const bAv = $('#pmAvancar'); if (bAv) bAv.addEventListener('click', async () => { await salvarFicha(); closePedido(); avancarPedido(p.id); });
+  const bVo = $('#pmVoltar'); if (bVo) bVo.addEventListener('click', async () => {
+    await salvarFicha();
+    await pedidoUpdate(p.id, { status: PSTATUS[i - 1].id });
+    closePedido(); render();
+  });
+  $('#pmExcluir').addEventListener('click', async () => {
+    if (!confirm('Excluir este pedido? O contrato continua no CRM; apenas o pedido de kit é removido.' + (p.baixado ? '\n\nAtenção: a baixa de estoque já feita NÃO é desfeita automaticamente.' : ''))) return;
+    await pedidoDelete(p.id);
+    closePedido(); render(); toast('Pedido excluído');
+  });
+
+  $('#pedidoOverlay').classList.add('open');
+  document.body.classList.add('no-scroll');
+}
+async function salvarFicha() {
+  if (!pedidoAberto) return;
+  await pedidoUpdate(pedidoAberto.id, {
+    eletrica: $('#pmEletrica').value,
+    cidade: $('#pmCidade').value.trim(),
+    marina: $('#pmMarina').value.trim(),
+    endereco: $('#pmEndereco').value.trim(),
+    notas: $('#pmNotas').value.trim(),
+  });
+}
+function closePedido() {
+  $('#pedidoOverlay').classList.remove('open');
+  document.body.classList.remove('no-scroll');
+  pedidoAberto = null;
+}
+$('#pmClose').addEventListener('click', closePedido);
+$('#pedidoOverlay').addEventListener('click', (e) => { if (e.target === $('#pedidoOverlay')) closePedido(); });
+
+/* Avançar etapa; ao chegar em "Kit pronto" faz a baixa no estoque */
+async function avancarPedido(id) {
+  const p = pedidos.find((x) => String(x.id) === String(id));
+  if (!p) return;
+  const i = stIdx(p.status);
+  if (i >= PSTATUS.length - 1) return;
+  const prox = PSTATUS[i + 1].id;
+  if (prox === 'pronto' && !p.baixado) {
+    const { need } = needPedido(p);
+    const linhas = [...need.entries()].map(([itemId, q]) => {
+      const it = itemById(itemId);
+      return '• ' + (it ? it.nome : itemId) + ': −' + fmtQtd(q, it && it.unidade) + (it && Number(it.qtd) < q ? '  (⚠ só há ' + fmtQtd(it.qtd, it.unidade) + ')' : '');
+    }).join('\n');
+    const falta = [...need.entries()].some(([itemId, q]) => { const it = itemById(itemId); return !it || Number(it.qtd) < q; });
+    const msg = 'Marcar o kit do contrato Nº ' + numPad(p.numero) + ' como PRONTO e dar baixa no estoque?\n\n' + linhas +
+      (falta ? '\n\n⚠ ATENÇÃO: há itens sem saldo suficiente. A baixa vai deixar o saldo zerado nesses itens.' : '');
+    if (!confirm(msg)) return;
+    for (const [itemId, q] of need.entries()) {
+      const it = itemById(itemId);
+      if (!it) continue;
+      const novo = Math.max(0, Number(it.qtd) - q);
+      const deduzido = Number(it.qtd) - novo;
+      await itemUpdate(itemId, { qtd: novo });
+      await movInsert(itemId, -deduzido, 'Baixa · kit contrato Nº ' + numPad(p.numero) + ' (' + (p.cliente || '') + ')', typeof p.id === 'number' ? p.id : null);
+    }
+    await pedidoUpdate(p.id, { status: prox, baixado: true });
+    render();
+    toast('📦 Kit pronto — baixa registrada no estoque');
+    return;
+  }
+  await pedidoUpdate(p.id, { status: prox });
+  render();
+}
+
+/* ---------------- Romaneio de impressão ---------------- */
+function imprimirRomaneio(p) {
+  const { need } = needPedido(p);
+  const check = p.checklist || {};
+  const rows = [...need.entries()].map(([itemId, q]) => {
+    const it = itemById(itemId);
+    return '<tr><td style="width:34px;text-align:center">' + (check[itemId] ? '☑' : '☐') + '</td>' +
+      '<td>' + esc(it ? it.nome : itemId) + '</td><td style="width:90px">' + fmtQtd(q, it && it.unidade) + '</td></tr>';
+  }).join('');
+  const componentes = componentesDe(p.rede, p.eletrica, p.kit).map((c) => c.comp + (c.n > 1 ? ' × ' + c.n : '')).join(' · ');
+  $('#printSheet').innerHTML =
+    '<div class="ph"><img src="img/logo-circulo.png" alt="SAFEBOAT"><div><h1>Romaneio de Kit · SAFEBOAT</h1>' +
+    '<div style="font-size:13px;color:#4E5666">Contrato Nº ' + numPad(p.numero) + (p.aceite_at ? ' · assinado em ' + fmtData(p.aceite_at) : '') + ' · impresso em ' + new Date().toLocaleDateString('pt-BR') + '</div></div></div>' +
+    '<div class="pgrid">' +
+      '<div><b>Cliente</b>' + esc(p.cliente || '—') + '</div>' +
+      '<div><b>Contato</b>' + esc([p.tel, p.email].filter(Boolean).join(' · ') || '—') + '</div>' +
+      '<div><b>Barco</b>' + esc(p.barco || '—') + '</div>' +
+      '<div><b>Modelo</b>' + esc(p.modelo || '—') + '</div>' +
+      '<div><b>Rede de bordo</b>' + esc(REDE_NOME[p.rede] || p.rede || '—') + '</div>' +
+      '<div><b>Sistema elétrico</b>' + esc(p.eletrica || '12V') + '</div>' +
+      '<div><b>Segmento · Plano</b>' + esc([p.segmento, p.plano].filter(Boolean).join(' · ') || '—') + '</div>' +
+      '<div><b>Cidade · Marina</b>' + esc([p.cidade, p.marina].filter(Boolean).join(' · ') || '—') + '</div>' +
+      '<div style="grid-column:1/-1"><b>Endereço de instalação</b>' + esc(p.endereco || '— preencher —') + '</div>' +
+      (p.notas ? '<div style="grid-column:1/-1"><b>Observações</b>' + esc(p.notas) + '</div>' : '') +
+      '<div style="grid-column:1/-1"><b>Kit contratado</b>' + esc(componentes || '—') + '</div>' +
+    '</div>' +
+    '<table><tr><th></th><th>Item do estoque</th><th>Qtd</th></tr>' + rows + '</table>' +
+    '<div class="sign"><div>Separado por · data</div><div>Conferido por · data</div></div>';
+  document.body.classList.add('print-romaneio');
+  window.print();
+  setTimeout(() => document.body.classList.remove('print-romaneio'), 500);
+}
+window.addEventListener('afterprint', () => document.body.classList.remove('print-romaneio'));
+
+/* ---------------- Abas / ações ---------------- */
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  view = t.dataset.view;
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
+  render();
+}));
+$('#btnRefresh').addEventListener('click', () => loadAll(true));
+
+/* ---------------- Autenticação (mesmo login do CRM) ---------------- */
+let appStarted = false;
+function setSync(on, txt) {
+  const el = $('#sync');
+  el.classList.toggle('on', on);
+  el.classList.toggle('off', !on);
+  $('#syncTxt').textContent = txt;
+}
+function showLogin() { $('#loginOverlay').style.display = 'flex'; }
+function hideLogin() { $('#loginOverlay').style.display = 'none'; }
+function loginMsg(txt, ok) {
+  const el = $('#loginMsg');
+  el.textContent = txt || '';
+  el.style.color = ok ? '#0B6B4D' : '#C0392B';
+}
+
+async function bootAuth() {
+  if (!configured || !window.supabase) {
+    setSync(false, 'modo local');
+    loadLocal(); render();
+    return;
+  }
+  sb = window.supabase.createClient(DB_CONFIG.url, DB_CONFIG.anonKey);
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) startApp(session);
+  else { setSync(false, 'entre para sincronizar'); showLogin(); }
+  sb.auth.onAuthStateChange((ev, sess) => {
+    if (ev === 'SIGNED_IN' && sess) startApp(sess);
+    if (ev === 'SIGNED_OUT') location.reload();
+  });
+}
+function startApp(session) {
+  if (appStarted) return;
+  appStarted = true;
+  cloudMode = true;
+  userEmail = session.user.email || '';
+  hideLogin();
+  setSync(true, 'sincronizado · equipe');
+  $('#btnLogout').style.display = '';
+  $('#btnLogout').title = 'Sair (' + userEmail + ')';
+  loadAll(false);
+  setInterval(() => loadAll(false), 30000);
+}
+$('#btnEntrar').addEventListener('click', async () => {
+  const email = $('#lEmail').value.trim().toLowerCase();
+  const senha = $('#lSenha').value;
+  if (!email || !senha) { loginMsg('Informe e-mail e senha.'); return; }
+  loginMsg('Entrando…', true);
+  const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+  if (error) {
+    loginMsg(/confirm/i.test(error.message) ? 'Confirme seu e-mail antes de entrar (veja sua caixa de entrada).' : 'E-mail ou senha incorretos.');
+  }
+});
+$('#btnCriarConta').addEventListener('click', async () => {
+  const email = $('#lEmail').value.trim().toLowerCase();
+  const senha = $('#lSenha').value;
+  if (!/@(safeboat\.tech|safeboat\.ai|navalcare\.com)$/.test(email)) {
+    loginMsg('Use seu e-mail corporativo (@safeboat.tech, @safeboat.ai ou @navalcare.com).');
+    return;
+  }
+  if (senha.length < 8) { loginMsg('A senha precisa de pelo menos 8 caracteres.'); return; }
+  loginMsg('Criando conta…', true);
+  const { error } = await sb.auth.signUp({ email, password: senha });
+  if (error) {
+    if (/already registered/i.test(error.message)) loginMsg('Este e-mail já tem conta. Se não conseguir entrar, peça a liberação ao administrador.');
+    else loginMsg('Não foi possível criar a conta: ' + error.message);
+  } else {
+    loginMsg('✅ Conta criada! Peça ao administrador (Marcelo) para liberar seu acesso — depois é só Entrar com a senha escolhida.', true);
+  }
+});
+$('#lSenha').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btnEntrar').click(); });
+$('#btnLogout').addEventListener('click', async () => { if (confirm('Sair do sistema de Operação?')) await sb.auth.signOut(); });
+
+bootAuth();
+</script>
+</body>
+</html>
